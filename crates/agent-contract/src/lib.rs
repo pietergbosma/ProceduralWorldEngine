@@ -1,5 +1,7 @@
 use engine_types::{EntityId, Vec3};
+use game_definition::{GameDefinition, Property};
 use serde::{Deserialize, Serialize};
+use std::collections::BTreeMap;
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
@@ -14,11 +16,31 @@ pub struct Request {
 #[serde(tag = "type", rename_all = "snake_case")]
 pub enum Command {
     DescribeCapabilities,
-    CreateWorld { seed: String },
-    SpawnEntity { position: Vec3 },
-    SetVelocity { entity: EntityId, velocity: Vec3 },
-    Step { ticks: u32 },
+    CreateWorld {
+        seed: String,
+    },
+    SpawnEntity {
+        position: Vec3,
+    },
+    SetVelocity {
+        entity: EntityId,
+        velocity: Vec3,
+    },
+    Step {
+        ticks: u32,
+    },
     InspectWorld,
+    ValidateGame {
+        definition: Box<GameDefinition>,
+    },
+    CreateGame {
+        definition: Box<GameDefinition>,
+    },
+    GameInput {
+        action: String,
+        target: Option<EntityId>,
+    },
+    InspectGame,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -48,6 +70,29 @@ pub enum ResultData {
         tick: String,
         entities: Vec<EntityView>,
     },
+    GameValidated,
+    GameCreated,
+    InputApplied,
+    Game {
+        state: GameView,
+    },
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct GameView {
+    pub scene: String,
+    pub status: String,
+    pub counters: BTreeMap<String, i64>,
+    pub objectives: BTreeMap<String, bool>,
+    pub entities: Vec<GameEntityView>,
+    pub events: Vec<game_definition::Event>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct GameEntityView {
+    pub id: EntityId,
+    pub prefab: String,
+    pub properties: BTreeMap<String, Property>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]

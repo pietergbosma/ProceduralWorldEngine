@@ -1,7 +1,10 @@
 use agent_contract::{ApiError, Command, EntityView, Outcome, Request, Response, ResultData};
 use engine_types::{PROTOCOL_VERSION, TICKS_PER_SECOND, Tick, Vec3, WorldSeed};
 pub mod ecs;
+mod game;
 use ecs::{Components, Entities};
+use game::GameSession;
+use game_definition::GameDefinition;
 
 pub const MAX_ENTITIES: usize = 4096;
 pub const MAX_STEP_TICKS: u32 = 600;
@@ -18,6 +21,7 @@ struct World {
 #[derive(Debug, Default)]
 pub struct Engine {
     world: Option<World>,
+    game: Option<GameSession>,
     revision: u64,
 }
 
@@ -51,7 +55,10 @@ impl Engine {
         }
         let mutating = !matches!(
             request.command,
-            Command::DescribeCapabilities | Command::InspectWorld
+            Command::DescribeCapabilities
+                | Command::InspectWorld
+                | Command::ValidateGame { .. }
+                | Command::InspectGame
         );
         let next_revision = if mutating {
             if request.expected_revision.as_deref() != Some(self.revision.to_string().as_str()) {
@@ -85,6 +92,7 @@ impl Engine {
                     positions: Components::default(),
                     velocities: Components::default(),
                 });
+                self.game = None;
                 ResultData::WorldCreated
             }
             Command::SpawnEntity { position } => {
@@ -125,6 +133,9 @@ impl Engine {
             Command::Step { ticks } => {
                 if *ticks == 0 || *ticks > MAX_STEP_TICKS {
                     return Err(error("LIMIT_EXCEEDED", "Tick count outside allowed range"));
+                }
+                if self.game.as_ref().is_some_and(|game| game.finished()) {
+                    return Err(error("GAME_FINISHED", "Game has ended"));
                 }
                 let world = self
                     .world
@@ -175,8 +186,46 @@ impl Engine {
                     entities,
                 }
             }
+            Command::ValidateGame { definition } => {
+                validate_game(definition)?;
+                ResultData::GameValidated
+            }
+            Command::CreateGame { definition } => {
+                validate_game(definition)?;
+                let (world, game) = GameSession::start((**definition).clone())?;
+                self.world = Some(world);
+                self.game = Some(game);
+                ResultData::GameCreated
+            }
+            Command::GameInput { action, target } => {
+                let mut world = self
+                    .world
+                    .clone()
+                    .ok_or_else(|| error("NO_GAME", "Create a game first"))?;
+                let mut game = self
+                    .game
+                    .clone()
+                    .ok_or_else(|| error("NO_GAME", "Create a game first"))?;
+                game.input(&mut world, action, *target)?;
+                self.world = Some(world);
+                self.game = Some(game);
+                ResultData::InputApplied
+            }
+            Command::InspectGame => {
+                let game = self
+                    .game
+                    .as_ref()
+                    .ok_or_else(|| error("NO_GAME", "Create a game first"))?;
+                ResultData::Game { state: game.view() }
+            }
         };
         self.revision = next_revision;
         Ok(result)
     }
+}
+
+fn validate_game(definition: &GameDefinition) -> Result<(), ApiError> {
+    definition
+        .validate()
+        .map_err(|e| error("INVALID_DEFINITION", &format!("{}: {}", e.path, e.message)))
 }

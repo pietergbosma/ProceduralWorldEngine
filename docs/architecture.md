@@ -101,6 +101,9 @@ Runtime → inspectie / snapshot / foutresultaat → agent
 
 Een frame verzamelt invoer, voert begrensde vaste ticks uit, interpoleert transforms en rendert. Leg systeemvolgorde expliciet vast. Laat agents via opdrachten werken en begrens inspectieresultaten. Reproduceerbaarheid geldt bij gelijke versies, inputs en uitvoeringsprofielen. Test floating-pointverschillen tussen platforms voordat bitidentieke replay wordt beloofd.
 
+De geïmplementeerde versie van het definitiecontract en zijn runtime-semantiek
+staan in [Game Definition v1](game-definition.md).
+
 ## Representaties en kosten
 
 | Techniek | Rol | Besluit |

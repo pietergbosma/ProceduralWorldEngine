@@ -1,0 +1,32 @@
+{
+  "schemaVersion": 1,
+  "generatorVersion": 1,
+  "id": "collect",
+  "seed": "42",
+  "initialScene": "field",
+  "scenes": {
+    "field": {
+      "entities": [
+        { "prefab": "cell", "position": { "x": 1, "y": 0, "z": 0 }, "properties": { "label": "first" } }
+      ]
+    },
+    "finish": { "entities": [] }
+  },
+  "prefabs": {
+    "cell": {
+      "components": [{ "type": "interactable" }],
+      "properties": { "label": "cell", "value": 1 }
+    }
+  },
+  "inputActions": ["collect"],
+  "events": ["collected"],
+  "counters": { "score": 0, "lives": 3 },
+  "rules": [
+    { "on": { "type": "interact", "prefab": "cell" }, "actions": [{ "type": "emit_event", "event": "collected" }] },
+    { "on": { "type": "named", "event": "collected" }, "actions": [{ "type": "add_counter", "counter": "score", "amount": 1 }] },
+    { "on": { "type": "named", "event": "collected" }, "when": [{ "type": "counter_at_least", "counter": "score", "value": 2 }], "actions": [{ "type": "load_scene", "scene": "finish" }] }
+  ],
+  "objectives": [{ "id": "collect_two", "condition": { "type": "counter_at_least", "counter": "score", "value": 2 } }],
+  "win": [{ "type": "counter_at_least", "counter": "score", "value": 2 }],
+  "lose": [{ "type": "counter_at_most", "counter": "lives", "value": 0 }]
+}

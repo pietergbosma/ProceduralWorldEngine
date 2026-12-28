@@ -6,6 +6,7 @@ license.workspace = true
 
 [dependencies]
 engine-types.workspace = true
+game-definition.workspace = true
 agent-contract.workspace = true
 
 [dev-dependencies]

@@ -1,4 +1,5 @@
 import init, { BrowserEngine } from "../../target/browser-smoke/pkg/browser_bridge.js";
+import { testGameDefinition } from "./game-definition.js";
 
 const checks = [];
 const assert = (condition, name, detail) => {
@@ -40,6 +41,7 @@ async function run() {
   assert(inspected.outcome.status === "ok" && inspected.revision === "4" &&
     world.tick === "60" && Math.abs(world.entities[0].position.x - 6) < 1e-10,
     "inspect_unchanged_after_errors", inspected);
+  await testGameDefinition(engine, assert);
   engine.free();
 }
 

@@ -1,5 +1,5 @@
 [workspace]
-members = ["crates/engine-types", "crates/engine-core", "crates/agent-contract", "crates/browser-bridge"]
+members = ["crates/engine-types", "crates/engine-core", "crates/agent-contract", "crates/browser-bridge", "crates/game-definition"]
 resolver = "3"
 
 [workspace.package]
@@ -11,6 +11,7 @@ license = "MIT OR Apache-2.0"
 engine-types = { path = "crates/engine-types" }
 engine-core = { path = "crates/engine-core" }
 agent-contract = { path = "crates/agent-contract" }
+game-definition = { path = "crates/game-definition" }
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 wasm-bindgen = "0.2"
