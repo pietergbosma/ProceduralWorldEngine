@@ -2,6 +2,7 @@ import init, { BrowserEngine } from "../../target/browser-smoke/pkg/browser_brid
 import { testGameDefinition } from "./game-definition.js";
 import { testGameplay } from "./gameplay.js";
 import { testTerrain } from "./terrain.js";
+import { testPhysics } from "./physics.js";
 
 const checks = [];
 const assert = (condition, name, detail) => {
@@ -47,6 +48,7 @@ async function run() {
   engine.free();
   await testGameplay(BrowserEngine, assert);
   testTerrain(BrowserEngine, assert);
+  await testPhysics(BrowserEngine, assert);
 }
 
 try {

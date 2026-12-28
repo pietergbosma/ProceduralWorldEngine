@@ -19,6 +19,8 @@ De WASM-bridge biedt `BrowserEngine.execute(json)`. Ongeldige JSON resulteert in
 
 Zie [de architectuur](docs/architecture.md) voor de bredere opzet.
 
+Voor Milestone 5 zie [Physics & World Interaction](docs/physics.md).
+
 ## Headless gameplay
 
 Voor de procedurele wereld zonder renderer zie

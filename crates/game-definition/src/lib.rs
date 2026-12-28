@@ -1,4 +1,5 @@
 use engine_types::{GENERATOR_VERSION, Vec3, WorldSeed};
+use physics::BodySpec;
 use serde::{Deserialize, Serialize};
 use std::collections::{BTreeMap, BTreeSet};
 
@@ -12,6 +13,8 @@ pub struct GameDefinition {
     pub generator_version: u32,
     pub id: String,
     pub seed: String,
+    #[serde(default)]
+    pub physics_terrain: bool,
     pub initial_scene: String,
     pub scenes: BTreeMap<String, Scene>,
     pub prefabs: BTreeMap<String, Prefab>,
@@ -52,6 +55,7 @@ pub struct Prefab {
 pub enum Component {
     Velocity { value: Vec3 },
     Interactable,
+    RigidBody { spec: BodySpec },
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -70,6 +74,8 @@ pub enum Event {
     Named { event: String },
     SceneEntered { scene: String },
     Tick,
+    Collision { a: String, b: String },
+    Trigger { sensor: String, other: String },
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -239,6 +245,7 @@ impl GameDefinition {
             check_properties(&prefab.properties, &path)?;
             let mut velocity = false;
             let mut interactable = false;
+            let mut rigid_body = false;
             for component in &prefab.components {
                 match component {
                     Component::Velocity { value } => {
@@ -253,6 +260,13 @@ impl GameDefinition {
                         }
                         interactable = true;
                     }
+                    Component::RigidBody { spec } => {
+                        if rigid_body {
+                            return Err(fail(&path, "Duplicate rigid body"));
+                        }
+                        spec.validate().map_err(|e| fail(&path, e))?;
+                        rigid_body = true;
+                    }
                 }
             }
         }
@@ -260,6 +274,20 @@ impl GameDefinition {
             let path = format!("scenes.{id}");
             if scene.entities.len() > MAX_ENTITIES {
                 return Err(fail(&path, "Entity limit exceeded"));
+            }
+            let body_count = scene
+                .entities
+                .iter()
+                .filter(|instance| {
+                    self.prefabs.get(&instance.prefab).is_some_and(|p| {
+                        p.components
+                            .iter()
+                            .any(|c| matches!(c, Component::RigidBody { .. }))
+                    })
+                })
+                .count();
+            if body_count > physics::MAX_BODIES {
+                return Err(fail(&path, "Physics body limit exceeded"));
             }
             for (index, entity) in scene.entities.iter().enumerate() {
                 let path = format!("{path}.entities.{index}");
@@ -291,6 +319,12 @@ impl GameDefinition {
                 Event::Named { event } => self.events.contains(event),
                 Event::SceneEntered { scene } => self.scenes.contains_key(scene),
                 Event::Tick => true,
+                Event::Collision { a, b } => {
+                    self.prefabs.contains_key(a) && self.prefabs.contains_key(b) && a <= b
+                }
+                Event::Trigger { sensor, other } => {
+                    self.prefabs.contains_key(sensor) && self.prefabs.contains_key(other)
+                }
             };
             if !known {
                 return Err(fail(&path, "Unknown or incompatible event reference"));

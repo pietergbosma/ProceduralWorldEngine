@@ -9,4 +9,5 @@ engine-types.workspace = true
 game-definition.workspace = true
 geometry.workspace = true
 world-stream.workspace = true
+physics.workspace = true
 serde.workspace = true

@@ -1,6 +1,7 @@
 use engine_types::{EntityId, Vec3};
 use game_definition::{GameDefinition, Property};
 use geometry::{Mesh, Shape};
+use physics::{Body, BodySpec, Collider, ContactEvent, RayHit, VehicleInput};
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
 use world_stream::{ChunkCoord, ChunkInfo};
@@ -63,6 +64,38 @@ pub enum Command {
     InspectChunk {
         coord: ChunkCoord,
     },
+    ConfigurePhysics {
+        terrain: bool,
+    },
+    SetBody {
+        entity: EntityId,
+        spec: BodySpec,
+    },
+    RemoveBody {
+        entity: EntityId,
+    },
+    ApplyImpulse {
+        entity: EntityId,
+        impulse: Vec3,
+    },
+    CharacterInput {
+        entity: EntityId,
+        movement: Vec3,
+    },
+    VehicleInput {
+        entity: EntityId,
+        input: VehicleInput,
+    },
+    InspectPhysics,
+    Raycast {
+        origin: Vec3,
+        direction: Vec3,
+        max_distance: f64,
+    },
+    Overlap {
+        collider: Collider,
+        position: Vec3,
+    },
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -114,6 +147,18 @@ pub enum ResultData {
     },
     Chunk {
         mesh: Box<Mesh>,
+    },
+    PhysicsUpdated,
+    Physics {
+        terrain: bool,
+        bodies: Vec<Body>,
+        events: Vec<ContactEvent>,
+    },
+    Raycast {
+        hit: Option<RayHit>,
+    },
+    Overlap {
+        entities: Vec<EntityId>,
     },
 }
 

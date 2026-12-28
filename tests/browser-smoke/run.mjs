@@ -11,6 +11,7 @@ const files = new Map([
   ["/tests/browser-smoke/game-definition.js", ["tests/browser-smoke/game-definition.js", "text/javascript"]],
   ["/tests/browser-smoke/gameplay.js", ["tests/browser-smoke/gameplay.js", "text/javascript"]],
   ["/tests/browser-smoke/terrain.js", ["tests/browser-smoke/terrain.js", "text/javascript"]],
+  ["/tests/browser-smoke/physics.js", ["tests/browser-smoke/physics.js", "text/javascript"]],
   ["/tests/fixtures/game-v1.json", ["tests/fixtures/game-v1.json", "application/json"]],
   ["/tests/fixtures/collect-five.json", ["tests/fixtures/collect-five.json", "application/json"]],
   ["/target/browser-smoke/pkg/browser_bridge.js", ["target/browser-smoke/pkg/browser_bridge.js", "text/javascript"]],

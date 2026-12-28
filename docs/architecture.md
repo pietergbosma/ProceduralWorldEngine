@@ -185,3 +185,10 @@ Voorgestelde crates
 6. **WASM-grens** — exporteer initialisatie, stappen en inspectie. Controleer compilatie en voer een browserrooktest uit wanneer de testomgeving beschikbaar is.
 
 Milestone 1 is gereed wanneer de native tests en WASM-build slagen, de browsergrens is getest en de kern zonder AI, GPU of audio kan draaien. Houd bekende platformbeperkingen bij in de testresultaten.
+
+## Milestone 5 — Physics & World Interaction
+
+De renderer-onafhankelijke physics-crate gebruikt vaste ticks en gedeelde
+entity-ID's. De runtime synchroniseert de ECS en vertaalt contacten naar
+gameplay-events. Zie [Physics & World Interaction](physics.md) voor de
+contracten, limieten, beperkingen en benchmark.

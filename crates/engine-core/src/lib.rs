@@ -2,9 +2,11 @@ use agent_contract::{ApiError, Command, EntityView, Outcome, Request, Response, 
 use engine_types::{PROTOCOL_VERSION, TICKS_PER_SECOND, Tick, Vec3, WorldSeed};
 pub mod ecs;
 mod game;
+mod physics_api;
 use ecs::{Components, Entities};
 use game::GameSession;
 use game_definition::GameDefinition;
+use physics::{ContactEvent, PhysicsWorld};
 use world_stream::WorldStream;
 
 pub const MAX_ENTITIES: usize = 4096;
@@ -17,16 +19,48 @@ struct World {
     entities: Entities,
     positions: Components<Vec3>,
     velocities: Components<Vec3>,
+    physics: PhysicsWorld,
+    physics_events: Vec<ContactEvent>,
 }
 
 impl World {
-    fn advance_tick(&mut self) -> Result<(), ApiError> {
+    fn advance_tick(&mut self) -> Result<Vec<ContactEvent>, ApiError> {
         let tick = self
             .tick
             .0
             .checked_add(1)
             .ok_or_else(|| error("LIMIT_EXCEEDED", "Tick counter exhausted"))?;
-        for (id, position) in self.positions.iter_mut() {
+        let ids: Vec<_> = self.physics.bodies().map(|b| b.id).collect();
+        for id in &ids {
+            let position = *self
+                .positions
+                .get(*id)
+                .ok_or_else(|| error("UNKNOWN_ENTITY", "Physics entity missing"))?;
+            let velocity = *self
+                .velocities
+                .get(*id)
+                .ok_or_else(|| error("UNKNOWN_ENTITY", "Physics velocity missing"))?;
+            self.physics
+                .sync(*id, position, velocity)
+                .map_err(physics_error)?;
+        }
+        let seed = self.seed;
+        let events = self
+            .physics
+            .step(|x, z| world_stream::sample_height(seed, x, z))
+            .map_err(physics_error)?;
+        for body in self.physics.bodies() {
+            self.positions
+                .insert(&self.entities, body.id, body.position);
+            self.velocities
+                .insert(&self.entities, body.id, body.velocity);
+        }
+        let physics = &self.physics;
+        for (id, position) in self
+            .positions
+            .iter_mut()
+            .filter(|(id, _)| !physics.contains(*id))
+        {
             let velocity = *self.velocities.get(id).expect("position has velocity");
             *position = position.advance(velocity, 1.0 / f64::from(TICKS_PER_SECOND));
             if !position.is_finite() {
@@ -37,7 +71,8 @@ impl World {
             }
         }
         self.tick = Tick(tick);
-        Ok(())
+        self.physics_events = events.clone();
+        Ok(events)
     }
 }
 
@@ -54,6 +89,10 @@ fn error(code: &str, message: &str) -> ApiError {
         code: code.into(),
         message: message.into(),
     }
+}
+
+fn physics_error(message: String) -> ApiError {
+    error("PHYSICS_ERROR", &message)
 }
 
 impl Engine {
@@ -86,6 +125,9 @@ impl Engine {
                 | Command::GenerateGeometry { .. }
                 | Command::InspectTerrain
                 | Command::InspectChunk { .. }
+                | Command::InspectPhysics
+                | Command::Raycast { .. }
+                | Command::Overlap { .. }
         );
         let next_revision = if mutating {
             if request.expected_revision.as_deref() != Some(self.revision.to_string().as_str()) {
@@ -118,6 +160,8 @@ impl Engine {
                     entities: Entities::default(),
                     positions: Components::default(),
                     velocities: Components::default(),
+                    physics: PhysicsWorld::default(),
+                    physics_events: Vec::new(),
                 });
                 self.game = None;
                 self.terrain = None;
@@ -174,7 +218,12 @@ impl Engine {
                     if let Some(game) = game.as_mut() {
                         game.tick(&mut world)?;
                     }
-                    world.advance_tick()?;
+                    let events = world.advance_tick()?;
+                    if let Some(game) = game.as_mut()
+                        && !game.finished()
+                    {
+                        game.physics_events(&mut world, &events)?;
+                    }
                     if game.as_ref().is_some_and(|game| game.finished()) {
                         break;
                     }
@@ -228,7 +277,10 @@ impl Engine {
                     .clone()
                     .ok_or_else(|| error("NO_GAME", "Create a game first"))?;
                 game.input(&mut world, action, *target)?;
-                world.advance_tick()?;
+                let events = world.advance_tick()?;
+                if !game.finished() {
+                    game.physics_events(&mut world, &events)?;
+                }
                 self.world = Some(world);
                 self.game = Some(game);
                 ResultData::InputApplied
@@ -309,6 +361,15 @@ impl Engine {
                     mesh: Box::new(mesh.clone()),
                 }
             }
+            Command::ConfigurePhysics { .. }
+            | Command::SetBody { .. }
+            | Command::RemoveBody { .. }
+            | Command::ApplyImpulse { .. }
+            | Command::CharacterInput { .. }
+            | Command::VehicleInput { .. }
+            | Command::InspectPhysics
+            | Command::Raycast { .. }
+            | Command::Overlap { .. } => self.physics_command(&request.command)?,
         };
         self.revision = next_revision;
         Ok(result)
