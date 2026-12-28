@@ -12,3 +12,6 @@ engine-core.workspace = true
 agent-contract.workspace = true
 serde_json.workspace = true
 wasm-bindgen.workspace = true
+render-data.workspace = true
+engine-types.workspace = true
+world-stream.workspace = true

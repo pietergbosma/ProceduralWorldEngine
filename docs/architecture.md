@@ -192,3 +192,9 @@ De renderer-onafhankelijke physics-crate gebruikt vaste ticks en gedeelde
 entity-ID's. De runtime synchroniseert de ECS en vertaalt contacten naar
 gameplay-events. Zie [Physics & World Interaction](physics.md) voor de
 contracten, limieten, beperkingen en benchmark.
+
+## Milestone 6 — Rendering Foundation
+
+De renderextractie staat in de onafhankelijke `render-data`-crate. WebGPU en
+WebGL2 gebruiken gedeelde snapshots via een dunne browseradapter. Zie
+[Rendering Foundation](rendering.md) voor de pipeline, verificatie en grenzen.

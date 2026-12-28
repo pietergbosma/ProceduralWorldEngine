@@ -96,6 +96,17 @@ fn physics_error(message: String) -> ApiError {
 }
 
 impl Engine {
+    /// Read-only snapshot for presentation adapters.
+    pub fn render_positions(&self) -> Vec<(engine_types::EntityId, Vec3)> {
+        self.world.as_ref().map_or_else(Vec::new, |world| {
+            world
+                .positions
+                .iter()
+                .map(|(id, position)| (id, *position))
+                .collect()
+        })
+    }
+
     pub fn execute(&mut self, request: Request) -> Response {
         let result = self.apply(&request);
         Response {
