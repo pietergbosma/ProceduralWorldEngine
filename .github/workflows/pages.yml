@@ -1,0 +1,40 @@
+name: Publish render demo
+on:
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build WASM
+        run: cargo build -p browser-bridge --target wasm32-unknown-unknown --release --locked
+      - name: Install matching wasm-bindgen CLI
+        shell: bash
+        run: |
+          version=$(awk '/^name = "wasm-bindgen"$/ { getline; gsub(/"/, "", $3); print $3; exit }' Cargo.lock)
+          test -n "$version"
+          cargo install wasm-bindgen-cli --version "$version" --locked
+      - name: Package demo
+        run: |
+          wasm-bindgen target/wasm32-unknown-unknown/release/browser_bridge.wasm --target web --out-dir target/browser-smoke/pkg
+          node scripts/build-pages.mjs
+          node scripts/check-pages.mjs
+      - uses: actions/upload-pages-artifact@v4
+        with:
+          path: target/pages-site
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: Deploy Pages
+        id: deployment
+        uses: actions/deploy-pages@v4

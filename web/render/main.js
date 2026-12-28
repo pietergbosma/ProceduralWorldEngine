@@ -8,6 +8,38 @@ let frameMs = 0, cpuMs = 0, lastStats = 0, stats = {}, errors = [];
 let pixelsChecked = false;
 let eye = [32, 24, 39], yaw = Math.atan2(-32, -39), pitch = -0.40;
 const keys = new Set();
+async function showDiagnostics() {
+  if (!params.has("diagnostics")) return;
+  const report = {
+    origin: location.origin, secureContext: window.isSecureContext,
+    browser: navigator.userAgent, navigatorGpu: !!navigator.gpu,
+    adapter: "not requested", device: "not requested",
+    backend: backend?.name || "unavailable", fallbackMessages: [...errors]
+  };
+  const panel = document.createElement("details");
+  panel.style.cssText = "position:fixed;right:8px;bottom:8px;z-index:10;background:#142231;color:white;padding:10px;max-width:92vw;max-height:65vh;overflow:auto;font:12px monospace;user-select:text";
+  const title = document.createElement("summary");
+  title.textContent = "WebGPU diagnostics";
+  const output = document.createElement("pre");
+  output.style.whiteSpace = "pre-wrap";
+  const update = () => {
+    output.textContent = JSON.stringify(report, null, 2);
+    window.__pweDiagnostics = { ...report };
+  };
+  panel.append(title, output); document.body.append(panel); update();
+  if (!navigator.gpu) return;
+  let device;
+  try {
+    let adapter = await navigator.gpu.requestAdapter();
+    if (!adapter) adapter = await navigator.gpu.requestAdapter({ forceFallbackAdapter: true });
+    report.adapter = adapter ? "obtained" : "null";
+    if (adapter) {
+      try { device = await adapter.requestDevice(); report.device = device ? "obtained" : "null"; }
+      catch (e) { report.device = String(e); }
+    }
+  } catch (e) { report.adapter = String(e); }
+  finally { device?.destroy(); update(); }
+}
 const fail = e => { errors.push(String(e)); status.textContent = String(e);
   window.__renderResult = { passed: false, errors }; };
 function replaceCanvas() {
@@ -122,7 +154,7 @@ for (const button of document.querySelectorAll("[data-key]")) {
 }
 bindCanvas();
 try {
-  const wasm = await import("/target/browser-smoke/pkg/browser_bridge.js");
+  const wasm = await import("../../target/browser-smoke/pkg/browser_bridge.js");
   await wasm.default();
   scene = new wasm.RenderScene();
   simulation = new wasm.DemoSimulation();
@@ -143,6 +175,7 @@ try {
   meshes = Array.from({ length: description.meshCount }, (_, i) =>
     ({ vertices: scene.vertices(i), indices: scene.indices(i) }));
   backend = await createBackend(params.get("backend") || "auto");
+  void showDiagnostics();
   if (params.has("test")) {
     window.__renderTest = {
       lose: () => {
@@ -158,4 +191,4 @@ try {
     };
   }
   requestAnimationFrame(loop);
-} catch (e) { stopped = true; fail(e); }
+} catch (e) { stopped = true; fail(e); void showDiagnostics(); }

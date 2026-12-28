@@ -23,6 +23,8 @@ Voor Milestone 5 zie [Physics & World Interaction](docs/physics.md).
 
 Voor Milestone 6 zie [Rendering Foundation](docs/rendering.md).
 
+Voor statische publicatie zie [GitHub Pages](docs/github-pages.md).
+
 ## Headless gameplay
 
 Voor de procedurele wereld zonder renderer zie
