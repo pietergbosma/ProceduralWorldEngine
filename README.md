@@ -19,6 +19,12 @@ De WASM-bridge biedt `BrowserEngine.execute(json)`. Ongeldige JSON resulteert in
 
 Zie [de architectuur](docs/architecture.md) voor de bredere opzet.
 
+## Headless gameplay
+
+De verzamelgame kan direct via de Agent API worden uitgevoerd.
+Zie [Gameplay Runtime](docs/gameplay-runtime.md) voor de voorbeeldcommando’s,
+tickvolgorde en foutafhandeling.
+
 ## Browser-smoketest
 
 De test gebruikt Node.js 22 of hoger, Google Chrome en de `wasm-bindgen` CLI

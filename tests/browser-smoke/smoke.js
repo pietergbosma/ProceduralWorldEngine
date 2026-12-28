@@ -1,5 +1,6 @@
 import init, { BrowserEngine } from "../../target/browser-smoke/pkg/browser_bridge.js";
 import { testGameDefinition } from "./game-definition.js";
+import { testGameplay } from "./gameplay.js";
 
 const checks = [];
 const assert = (condition, name, detail) => {
@@ -43,6 +44,7 @@ async function run() {
     "inspect_unchanged_after_errors", inspected);
   await testGameDefinition(engine, assert);
   engine.free();
+  await testGameplay(BrowserEngine, assert);
 }
 
 try {

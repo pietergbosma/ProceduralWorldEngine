@@ -2,7 +2,7 @@ use crate::{World, error};
 use agent_contract::{ApiError, GameEntityView, GameView};
 use engine_types::{EntityId, Tick, Vec3};
 use game_definition::{Action, Component, Event, GameDefinition, Property};
-use std::collections::{BTreeMap, VecDeque};
+use std::collections::{BTreeMap, BTreeSet, VecDeque};
 
 const MAX_EVENTS: usize = 256;
 const MAX_ACTIONS: usize = 1024;
@@ -46,7 +46,12 @@ impl GameSession {
             status: "running",
         };
         game.load_scene(&mut world, &scene)?;
-        game.dispatch(&mut world, VecDeque::from([Event::SceneEntered { scene }]))?;
+        game.dispatch(
+            &mut world,
+            VecDeque::from([Event::SceneEntered { scene }]),
+            None,
+            false,
+        )?;
         Ok((world, game))
     }
 
@@ -130,13 +135,40 @@ impl GameSession {
                 prefab: instance.prefab.clone(),
             });
         }
-        self.dispatch(world, queue)
+        self.dispatch(world, queue, target, true)
     }
 
-    fn dispatch(&mut self, world: &mut World, mut queue: VecDeque<Event>) -> Result<(), ApiError> {
+    pub(crate) fn tick(&mut self, world: &mut World) -> Result<(), ApiError> {
+        self.dispatch(world, VecDeque::from([Event::Tick]), None, false)
+    }
+
+    fn dispatch(
+        &mut self,
+        world: &mut World,
+        queue: VecDeque<Event>,
+        target: Option<EntityId>,
+        append_tick: bool,
+    ) -> Result<(), ApiError> {
         self.events.clear();
         let mut actions = 0;
-        while let Some(event) = queue.pop_front() {
+        let mut seen = BTreeSet::new();
+        let mut append_tick = append_tick;
+        let mut queue: VecDeque<_> = queue.into_iter().map(|event| (event, target)).collect();
+        loop {
+            let (event, target) = match queue.pop_front() {
+                Some(event) => event,
+                None if append_tick => {
+                    append_tick = false;
+                    (Event::Tick, None)
+                }
+                None => break,
+            };
+            if !seen.insert(event.clone()) {
+                return Err(error(
+                    "DUPLICATE_EVENT",
+                    "Duplicate event or event cycle in one tick",
+                ));
+            }
             if self.events.len() >= MAX_EVENTS {
                 return Err(error("LIMIT_EXCEEDED", "Event budget exceeded"));
             }
@@ -162,14 +194,70 @@ impl GameSession {
                                 .checked_add(*amount)
                                 .ok_or_else(|| error("LIMIT_EXCEEDED", "Counter overflow"))?;
                         }
-                        Action::EmitEvent { event } => queue.push_back(Event::Named {
-                            event: event.clone(),
-                        }),
+                        Action::EmitEvent { event } => queue.push_back((
+                            Event::Named {
+                                event: event.clone(),
+                            },
+                            target,
+                        )),
                         Action::LoadScene { scene } => {
                             self.load_scene(world, scene)?;
-                            queue.push_back(Event::SceneEntered {
-                                scene: scene.clone(),
+                            queue.push_back((
+                                Event::SceneEntered {
+                                    scene: scene.clone(),
+                                },
+                                None,
+                            ));
+                        }
+                        Action::CollectTarget {
+                            counter,
+                            amount,
+                            collector_prefab,
+                            range,
+                        } => {
+                            let id = target.ok_or_else(|| {
+                                error("INVALID_ARGUMENT", "Collection requires a target")
+                            })?;
+                            if !self.instances.get(&id).is_some_and(|i| i.interactable) {
+                                return Err(error(
+                                    "INVALID_ARGUMENT",
+                                    "Target is no longer interactable",
+                                ));
+                            }
+                            let position = *world.positions.get(id).ok_or_else(|| {
+                                error("UNKNOWN_ENTITY", "Target no longer exists")
+                            })?;
+                            let nearby = self.instances.iter().any(|(other, info)| {
+                                *other != id
+                                    && info.prefab == *collector_prefab
+                                    && world.positions.get(*other).is_some_and(|p| {
+                                        (p.x - position.x)
+                                            .hypot(p.y - position.y)
+                                            .hypot(p.z - position.z)
+                                            <= *range
+                                    })
                             });
+                            if !nearby {
+                                return Err(error("OUT_OF_RANGE", "No collector within range"));
+                            }
+                            let value = self
+                                .counters
+                                .get_mut(counter)
+                                .ok_or_else(|| error("INVALID_DEFINITION", "Unknown counter"))?;
+                            *value = value
+                                .checked_add(*amount)
+                                .ok_or_else(|| error("LIMIT_EXCEEDED", "Counter overflow"))?;
+                            self.instances.remove(&id);
+                            world.positions.remove(id);
+                            world.velocities.remove(id);
+                            world.entities.remove(id);
+                        }
+                        Action::SetPrefabVelocity { prefab, velocity } => {
+                            for (id, info) in &self.instances {
+                                if info.prefab == *prefab {
+                                    world.velocities.insert(&world.entities, *id, *velocity);
+                                }
+                            }
                         }
                     }
                 }

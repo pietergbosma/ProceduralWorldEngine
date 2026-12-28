@@ -62,13 +62,14 @@ pub enum Property {
     Text(String),
 }
 
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
 #[serde(tag = "type", rename_all = "snake_case", deny_unknown_fields)]
 pub enum Event {
     Input { action: String },
     Interact { prefab: String },
     Named { event: String },
     SceneEntered { scene: String },
+    Tick,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -83,9 +84,26 @@ pub struct Rule {
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(tag = "type", rename_all = "snake_case", deny_unknown_fields)]
 pub enum Action {
-    AddCounter { counter: String, amount: i64 },
-    EmitEvent { event: String },
-    LoadScene { scene: String },
+    AddCounter {
+        counter: String,
+        amount: i64,
+    },
+    EmitEvent {
+        event: String,
+    },
+    LoadScene {
+        scene: String,
+    },
+    CollectTarget {
+        counter: String,
+        amount: i64,
+        collector_prefab: String,
+        range: f64,
+    },
+    SetPrefabVelocity {
+        prefab: String,
+        velocity: Vec3,
+    },
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -272,6 +290,7 @@ impl GameDefinition {
                 }),
                 Event::Named { event } => self.events.contains(event),
                 Event::SceneEntered { scene } => self.scenes.contains_key(scene),
+                Event::Tick => true,
             };
             if !known {
                 return Err(fail(&path, "Unknown or incompatible event reference"));
@@ -287,6 +306,26 @@ impl GameDefinition {
                     Action::AddCounter { counter, .. } => self.counters.contains_key(counter),
                     Action::EmitEvent { event } => self.events.contains(event),
                     Action::LoadScene { scene } => self.scenes.contains_key(scene),
+                    Action::CollectTarget {
+                        counter,
+                        amount,
+                        collector_prefab,
+                        range,
+                    } => {
+                        self.counters.contains_key(counter)
+                            && *amount > 0
+                            && self.prefabs.contains_key(collector_prefab)
+                            && range.is_finite()
+                            && *range > 0.0
+                            && *range <= 1000.0
+                    }
+                    Action::SetPrefabVelocity { prefab, velocity } => {
+                        self.prefabs.contains_key(prefab)
+                            && velocity.is_finite()
+                            && velocity.x.abs() <= 1000.0
+                            && velocity.y.abs() <= 1000.0
+                            && velocity.z.abs() <= 1000.0
+                    }
                 };
                 if !known {
                     return Err(fail(&path, "Unknown action reference"));

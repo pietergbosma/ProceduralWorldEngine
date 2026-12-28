@@ -18,6 +18,28 @@ struct World {
     velocities: Components<Vec3>,
 }
 
+impl World {
+    fn advance_tick(&mut self) -> Result<(), ApiError> {
+        let tick = self
+            .tick
+            .0
+            .checked_add(1)
+            .ok_or_else(|| error("LIMIT_EXCEEDED", "Tick counter exhausted"))?;
+        for (id, position) in self.positions.iter_mut() {
+            let velocity = *self.velocities.get(id).expect("position has velocity");
+            *position = position.advance(velocity, 1.0 / f64::from(TICKS_PER_SECOND));
+            if !position.is_finite() {
+                return Err(error(
+                    "INVALID_ARGUMENT",
+                    "Simulation produced a non-finite position",
+                ));
+            }
+        }
+        self.tick = Tick(tick);
+        Ok(())
+    }
+}
+
 #[derive(Debug, Default)]
 pub struct Engine {
     world: Option<World>,
@@ -137,31 +159,23 @@ impl Engine {
                 if self.game.as_ref().is_some_and(|game| game.finished()) {
                     return Err(error("GAME_FINISHED", "Game has ended"));
                 }
-                let world = self
+                let mut world = self
                     .world
-                    .as_mut()
+                    .clone()
                     .ok_or_else(|| error("NO_WORLD", "Create a world first"))?;
-                let tick = world
-                    .tick
-                    .0
-                    .checked_add(u64::from(*ticks))
-                    .ok_or_else(|| error("LIMIT_EXCEEDED", "Tick counter exhausted"))?;
-                // Stage changes so numerical overflow cannot partially advance the world.
-                let mut positions = world.positions.clone();
+                let mut game = self.game.clone();
                 for _ in 0..*ticks {
-                    for (id, position) in positions.iter_mut() {
-                        let velocity = *world.velocities.get(id).expect("position has velocity");
-                        *position = position.advance(velocity, 1.0 / f64::from(TICKS_PER_SECOND));
-                        if !position.is_finite() {
-                            return Err(error(
-                                "INVALID_ARGUMENT",
-                                "Simulation produced a non-finite position",
-                            ));
-                        }
+                    if let Some(game) = game.as_mut() {
+                        game.tick(&mut world)?;
+                    }
+                    world.advance_tick()?;
+                    if game.as_ref().is_some_and(|game| game.finished()) {
+                        break;
                     }
                 }
-                world.positions = positions;
-                world.tick = Tick(tick);
+                let tick = world.tick.0;
+                self.world = Some(world);
+                self.game = game;
                 ResultData::Stepped {
                     tick: tick.to_string(),
                 }
@@ -207,6 +221,7 @@ impl Engine {
                     .clone()
                     .ok_or_else(|| error("NO_GAME", "Create a game first"))?;
                 game.input(&mut world, action, *target)?;
+                world.advance_tick()?;
                 self.world = Some(world);
                 self.game = Some(game);
                 ResultData::InputApplied

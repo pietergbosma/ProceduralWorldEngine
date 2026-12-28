@@ -185,7 +185,7 @@ fn event_loops_and_invalid_input_roll_back_all_changes() {
                 }),
             },
         ),
-        "LIMIT_EXCEEDED",
+        "DUPLICATE_EVENT",
     );
     fails(
         send(
@@ -224,7 +224,7 @@ fn failed_initial_scene_events_do_not_replace_world() {
     });
     let mut engine = Engine::default();
     ok(create(&mut engine, "0", definition()));
-    fails(create(&mut engine, "1", bad), "LIMIT_EXCEEDED");
+    fails(create(&mut engine, "1", bad), "DUPLICATE_EVENT");
     let response = send(&mut engine, None, Command::InspectGame);
     assert_eq!(response.revision, "1");
     match ok(response) {

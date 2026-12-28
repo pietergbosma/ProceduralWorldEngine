@@ -1,0 +1,44 @@
+{
+  "schemaVersion": 1,
+  "generatorVersion": 1,
+  "id": "collect_five",
+  "seed": "12345",
+  "initialScene": "field",
+  "scenes": {
+    "field": {
+      "entities": [
+        { "prefab": "player", "position": { "x": 0, "y": 0, "z": 0 } },
+        { "prefab": "cell", "position": { "x": 1, "y": 0, "z": 0 } },
+        { "prefab": "cell", "position": { "x": 2, "y": 0, "z": 0 } },
+        { "prefab": "cell", "position": { "x": 3, "y": 0, "z": 0 } },
+        { "prefab": "cell", "position": { "x": 4, "y": 0, "z": 0 } },
+        { "prefab": "cell", "position": { "x": 5, "y": 0, "z": 0 } }
+      ]
+    }
+  },
+  "prefabs": {
+    "player": { "components": [{ "type": "velocity", "value": { "x": 0, "y": 0, "z": 0 } }] },
+    "cell": { "components": [{ "type": "interactable" }] }
+  },
+  "inputActions": ["right", "stop", "collect"],
+  "events": ["collected"],
+  "counters": { "score": 0, "elapsed": 0 },
+  "rules": [
+    { "on": { "type": "input", "action": "right" }, "actions": [
+      { "type": "set_prefab_velocity", "prefab": "player", "velocity": { "x": 60, "y": 0, "z": 0 } }
+    ] },
+    { "on": { "type": "input", "action": "stop" }, "actions": [
+      { "type": "set_prefab_velocity", "prefab": "player", "velocity": { "x": 0, "y": 0, "z": 0 } }
+    ] },
+    { "on": { "type": "interact", "prefab": "cell" }, "actions": [
+      { "type": "collect_target", "counter": "score", "amount": 1, "collector_prefab": "player", "range": 0.1 },
+      { "type": "emit_event", "event": "collected" }
+    ] },
+    { "on": { "type": "tick" }, "actions": [
+      { "type": "add_counter", "counter": "elapsed", "amount": 1 }
+    ] }
+  ],
+  "objectives": [{ "id": "collect_five", "condition": { "type": "counter_at_least", "counter": "score", "value": 5 } }],
+  "win": [{ "type": "counter_at_least", "counter": "score", "value": 5 }],
+  "lose": [{ "type": "counter_at_least", "counter": "elapsed", "value": 20 }]
+}

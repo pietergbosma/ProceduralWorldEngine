@@ -9,7 +9,9 @@ const files = new Map([
   ["/tests/browser-smoke/index.html", ["tests/browser-smoke/index.html", "text/html"]],
   ["/tests/browser-smoke/smoke.js", ["tests/browser-smoke/smoke.js", "text/javascript"]],
   ["/tests/browser-smoke/game-definition.js", ["tests/browser-smoke/game-definition.js", "text/javascript"]],
+  ["/tests/browser-smoke/gameplay.js", ["tests/browser-smoke/gameplay.js", "text/javascript"]],
   ["/tests/fixtures/game-v1.json", ["tests/fixtures/game-v1.json", "application/json"]],
+  ["/tests/fixtures/collect-five.json", ["tests/fixtures/collect-five.json", "application/json"]],
   ["/target/browser-smoke/pkg/browser_bridge.js", ["target/browser-smoke/pkg/browser_bridge.js", "text/javascript"]],
   ["/target/browser-smoke/pkg/browser_bridge_bg.wasm", ["target/browser-smoke/pkg/browser_bridge_bg.wasm", "application/wasm"]],
 ]);
