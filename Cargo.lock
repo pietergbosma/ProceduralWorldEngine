@@ -8,7 +8,9 @@ version = "0.1.0"
 dependencies = [
  "engine-types",
  "game-definition",
+ "geometry",
  "serde",
+ "world-stream",
 ]
 
 [[package]]
@@ -40,7 +42,9 @@ dependencies = [
  "agent-contract",
  "engine-types",
  "game-definition",
+ "geometry",
  "serde_json",
+ "world-stream",
 ]
 
 [[package]]
@@ -57,6 +61,14 @@ dependencies = [
  "engine-types",
  "serde",
  "serde_json",
+]
+
+[[package]]
+name = "geometry"
+version = "0.1.0"
+dependencies = [
+ "engine-types",
+ "serde",
 ]
 
 [[package]]
@@ -197,6 +209,15 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "dade1fafdb9d96e4fe7a4797eab844745770c213fed7782d44f9315167bc87b4"
 dependencies = [
  "unicode-ident",
+]
+
+[[package]]
+name = "world-stream"
+version = "0.1.0"
+dependencies = [
+ "engine-types",
+ "geometry",
+ "serde",
 ]
 
 [[package]]

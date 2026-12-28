@@ -68,6 +68,9 @@ Voxels zijn optioneel voor destructie, grotten of bewerkbare volumes. Sla alleen
 
 ## 6. World Streaming System
 
+De geïmplementeerde renderer-onafhankelijke geometrie en chunkcache staan in
+[Procedural Geometry & World Streaming](procedural-world.md).
+
 De streamer gebruikt positie, snelheid en zichtbaarheid om chunks te prioriteren. Een chunk doorloopt gepland, genereren, gereed, actief en vrijgeven. Gebruik deterministische afleiding van seed, generatorversie en chunkcoördinaten. Houd een begrensde CPU- en GPU-cache met hysterese tegen voortdurend laden en lossen. Annuleer verouderde jobs en geef resources expliciet vrij.
 
 Voer zware generatie zo mogelijk uit in Web Workers met overdraagbare buffers. Begin zonder gedeeld WASM-geheugen of threads. Meet kopieerkosten voordat complexere parallelle paden worden toegevoegd. Persistente wijzigingen worden als chunk-delta’s boven op de reproduceerbare basis opgeslagen.

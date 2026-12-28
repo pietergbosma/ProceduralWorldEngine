@@ -5,6 +5,7 @@ mod game;
 use ecs::{Components, Entities};
 use game::GameSession;
 use game_definition::GameDefinition;
+use world_stream::WorldStream;
 
 pub const MAX_ENTITIES: usize = 4096;
 pub const MAX_STEP_TICKS: u32 = 600;
@@ -44,6 +45,7 @@ impl World {
 pub struct Engine {
     world: Option<World>,
     game: Option<GameSession>,
+    terrain: Option<WorldStream>,
     revision: u64,
 }
 
@@ -81,6 +83,9 @@ impl Engine {
                 | Command::InspectWorld
                 | Command::ValidateGame { .. }
                 | Command::InspectGame
+                | Command::GenerateGeometry { .. }
+                | Command::InspectTerrain
+                | Command::InspectChunk { .. }
         );
         let next_revision = if mutating {
             if request.expected_revision.as_deref() != Some(self.revision.to_string().as_str()) {
@@ -115,6 +120,7 @@ impl Engine {
                     velocities: Components::default(),
                 });
                 self.game = None;
+                self.terrain = None;
                 ResultData::WorldCreated
             }
             Command::SpawnEntity { position } => {
@@ -209,6 +215,7 @@ impl Engine {
                 let (world, game) = GameSession::start((**definition).clone())?;
                 self.world = Some(world);
                 self.game = Some(game);
+                self.terrain = None;
                 ResultData::GameCreated
             }
             Command::GameInput { action, target } => {
@@ -232,6 +239,75 @@ impl Engine {
                     .as_ref()
                     .ok_or_else(|| error("NO_GAME", "Create a game first"))?;
                 ResultData::Game { state: game.view() }
+            }
+            Command::GenerateGeometry { shape } => {
+                let mesh = geometry::generate(shape).map_err(|e| error("INVALID_ARGUMENT", &e))?;
+                ResultData::Geometry {
+                    mesh: Box::new(mesh),
+                }
+            }
+            Command::ConfigureTerrain {
+                seed,
+                generator_version,
+                max_bytes,
+                max_chunks,
+            } => {
+                let seed = seed
+                    .parse::<u64>()
+                    .map_err(|_| error("INVALID_ARGUMENT", "Invalid terrain seed"))?;
+                let stream = WorldStream::new(
+                    WorldSeed(seed),
+                    *generator_version,
+                    *max_bytes as usize,
+                    *max_chunks as usize,
+                )
+                .map_err(|e| error("INVALID_ARGUMENT", &e))?;
+                self.terrain = Some(stream);
+                ResultData::TerrainConfigured
+            }
+            Command::LoadChunk { coord, lod } => {
+                let stream = self
+                    .terrain
+                    .as_mut()
+                    .ok_or_else(|| error("NO_TERRAIN", "Configure terrain first"))?;
+                let chunk = stream
+                    .load(*coord, *lod)
+                    .map_err(|e| error("TERRAIN_ERROR", &e))?;
+                ResultData::ChunkLoaded { chunk }
+            }
+            Command::UnloadChunk { coord } => {
+                let stream = self
+                    .terrain
+                    .as_mut()
+                    .ok_or_else(|| error("NO_TERRAIN", "Configure terrain first"))?;
+                if coord.x.abs_diff(0) > world_stream::MAX_CHUNK_COORD as u32
+                    || coord.z.abs_diff(0) > world_stream::MAX_CHUNK_COORD as u32
+                {
+                    return Err(error("INVALID_ARGUMENT", "Invalid chunk coordinates"));
+                }
+                ResultData::ChunkUnloaded {
+                    removed: stream.unload(*coord),
+                }
+            }
+            Command::InspectTerrain => {
+                let stream = self
+                    .terrain
+                    .as_ref()
+                    .ok_or_else(|| error("NO_TERRAIN", "Configure terrain first"))?;
+                let (bytes, chunks) = stream.inspect();
+                ResultData::Terrain { bytes, chunks }
+            }
+            Command::InspectChunk { coord } => {
+                let stream = self
+                    .terrain
+                    .as_ref()
+                    .ok_or_else(|| error("NO_TERRAIN", "Configure terrain first"))?;
+                let mesh = stream
+                    .mesh(*coord)
+                    .ok_or_else(|| error("UNKNOWN_CHUNK", "Chunk is not loaded"))?;
+                ResultData::Chunk {
+                    mesh: Box::new(mesh.clone()),
+                }
             }
         };
         self.revision = next_revision;

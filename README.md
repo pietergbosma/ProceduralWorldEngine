@@ -21,6 +21,9 @@ Zie [de architectuur](docs/architecture.md) voor de bredere opzet.
 
 ## Headless gameplay
 
+Voor de procedurele wereld zonder renderer zie
+[Procedural Geometry & World Streaming](docs/procedural-world.md).
+
 De verzamelgame kan direct via de Agent API worden uitgevoerd.
 Zie [Gameplay Runtime](docs/gameplay-runtime.md) voor de voorbeeldcommando’s,
 tickvolgorde en foutafhandeling.

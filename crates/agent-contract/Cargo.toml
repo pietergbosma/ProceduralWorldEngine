@@ -7,4 +7,6 @@ license.workspace = true
 [dependencies]
 engine-types.workspace = true
 game-definition.workspace = true
+geometry.workspace = true
+world-stream.workspace = true
 serde.workspace = true

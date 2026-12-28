@@ -1,7 +1,9 @@
 use engine_types::{EntityId, Vec3};
 use game_definition::{GameDefinition, Property};
+use geometry::{Mesh, Shape};
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
+use world_stream::{ChunkCoord, ChunkInfo};
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
@@ -41,6 +43,26 @@ pub enum Command {
         target: Option<EntityId>,
     },
     InspectGame,
+    GenerateGeometry {
+        shape: Shape,
+    },
+    ConfigureTerrain {
+        seed: String,
+        generator_version: u32,
+        max_bytes: u32,
+        max_chunks: u32,
+    },
+    LoadChunk {
+        coord: ChunkCoord,
+        lod: u8,
+    },
+    UnloadChunk {
+        coord: ChunkCoord,
+    },
+    InspectTerrain,
+    InspectChunk {
+        coord: ChunkCoord,
+    },
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -75,6 +97,23 @@ pub enum ResultData {
     InputApplied,
     Game {
         state: GameView,
+    },
+    Geometry {
+        mesh: Box<Mesh>,
+    },
+    TerrainConfigured,
+    ChunkLoaded {
+        chunk: ChunkInfo,
+    },
+    ChunkUnloaded {
+        removed: bool,
+    },
+    Terrain {
+        bytes: usize,
+        chunks: Vec<ChunkInfo>,
+    },
+    Chunk {
+        mesh: Box<Mesh>,
     },
 }
 
