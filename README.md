@@ -18,3 +18,19 @@ De runtime gebruikt 60 vaste ticks per seconde. Seed-afleiding gebruikt explicie
 De WASM-bridge biedt `BrowserEngine.execute(json)`. Ongeldige JSON resulteert in een JavaScript-fout. Geldige verzoeken leveren een JSON-response met status, revisie en resultaat of fout.
 
 Zie [de architectuur](docs/architecture.md) voor de bredere opzet.
+
+## Browser-smoketest
+
+De test gebruikt Node.js 22 of hoger, Google Chrome en de `wasm-bindgen` CLI
+met exact de versie uit `Cargo.lock`. Op Windows zijn ook de MSVC Build Tools
+nodig. Voer het volgende uit vanuit een ontwikkelomgeving met Cargo beschikbaar.
+
+```powershell
+./scripts/browser-smoke.ps1
+```
+
+Gebruik `-WasmBindgen <pad-naar-cli>` als de CLI niet op PATH staat.
+Met `CHROME_PATH` kan een ander Chrome-pad worden gekozen. De runner start
+headless Chrome op een tijdelijke lokale poort. Gegenereerde bindings staan
+onder `target/` en worden niet gecommit. Een mislukte controle geeft een
+niet-nul exitcode.
