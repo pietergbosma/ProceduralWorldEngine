@@ -1,0 +1,16 @@
+name: Foundation
+on: [push, pull_request]
+jobs:
+  verify:
+    strategy:
+      matrix:
+        os: [windows-latest, ubuntu-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Check formatting
+        run: cargo fmt --all -- --check
+      - name: Native tests
+        run: cargo test --workspace --locked
+      - name: WASM compilation
+        run: cargo build -p browser-bridge --target wasm32-unknown-unknown --locked
